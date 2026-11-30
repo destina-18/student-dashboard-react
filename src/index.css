@@ -843,6 +843,143 @@ body {
   }
 
   .data-siswa-content .MuiPaper-root {
-    padding: 15px;
+  padding: 15px;
+}
+
+} /* Tutup @media sebelumnya */
+
+/* =========================
+   LOGIN PAGE
+========================= */
+.login-container {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: var(--background);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 40px;
+  border-radius: 16px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(28, 25, 23, 0.06) !important;
+}
+
+.login-icon {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.login-icon svg {
+  font-size: 30px;
+}
+
+.login-title {
+  font-size: 27px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.5px;
+  text-align: center;
+  color: var(--text-main);
+}
+
+.login-subtitle {
+  font-size: 13px !important;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 10px 0 28px !important;
+  line-height: 1.6 !important;
+}
+
+.field-label {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text-main);
+  margin-bottom: 8px !important;
+}
+
+.login-input {
+  margin-bottom: 20px !important;
+}
+
+.login-input .MuiOutlinedInput-root {
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.login-input .MuiOutlinedInput-root fieldset {
+  border-color: var(--border);
+}
+
+.login-input .MuiOutlinedInput-root:hover fieldset {
+  border-color: #d6d0cc;
+}
+
+.login-input .MuiOutlinedInput-root.Mui-focused {
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+}
+
+.login-input .MuiOutlinedInput-root.Mui-focused fieldset {
+  border-color: var(--primary);
+  border-width: 1px;
+}
+
+.login-input .MuiOutlinedInput-input {
+  font-size: 14px;
+  padding: 14px 10px;
+  color: var(--text-main);
+}
+
+.login-input .MuiOutlinedInput-input::placeholder {
+  color: #a8a29e;
+  opacity: 1;
+}
+
+.login-input .MuiInputAdornment-root svg {
+  color: #8a827c;
+  font-size: 21px;
+}
+
+.login-button {
+  margin-top: 12px !important;
+  padding: 13px !important;
+  border-radius: 10px !important;
+  background: var(--primary) !important;
+  text-transform: none !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.login-button:hover {
+  background: var(--primary-dark) !important;
+}
+
+.login-footer {
+  text-align: center;
+  font-size: 12px !important;
+  color: var(--text-muted);
+  margin-top: 28px !important;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 22px;
+  }
+
+  .login-title {
+    font-size: 24px !important;
   }
 }
