@@ -848,9 +848,7 @@ body {
 
 } /* Tutup @media sebelumnya */
 
-/* =========================
-   LOGIN PAGE
-========================= */
+/* login page */
 .login-container {
   min-height: 100vh;
   width: 100%;

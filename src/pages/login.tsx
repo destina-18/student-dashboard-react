@@ -48,7 +48,7 @@ export default function Login() {
         </Box>
 
         <Typography className="login-title">
-          Welcome Back!
+          Welcome Student Dashboard!
         </Typography>
 
         <Typography className="login-subtitle">
@@ -136,10 +136,6 @@ export default function Login() {
             Login
           </Button>
         </Box>
-
-        <Typography className="login-footer">
-          Student Dashboard © 2026
-        </Typography>
       </Card>
     </Box>
   );
