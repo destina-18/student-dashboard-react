@@ -19,26 +19,64 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 
+import api from "../services/api";
+
 export default function Login() {
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  
-//handle login
-  if (username === "admin" && password === "admin123") {
-    sessionStorage.setItem("isLoggedIn", "true");
-    sessionStorage.setItem("username", username);
-    navigate("/", { replace: true });
-  } else {
-    setError("Username atau password salah!");
-  }
-};
+  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      // Mengirim email dan password ke API
+      const response = await api.post("/login", {
+        email,
+        password,
+      });
+
+      const result = response.data;
+
+      // Memeriksa apakah login berhasil
+      if (result.success && result.data?.access_token) {
+        // Menyimpan status login
+        sessionStorage.setItem("isLoggedIn", "true");
+
+        // Menyimpan informasi autentikasi
+        sessionStorage.setItem(
+          "access_token",
+          result.data.access_token
+        );
+
+        sessionStorage.setItem(
+          "refresh_token",
+          result.data.refresh_token
+        );
+
+        sessionStorage.setItem("username", email);
+
+        // Masuk ke halaman dashboard
+        navigate("/", { replace: true });
+      } else {
+        setError(result.message || "Login gagal!");
+      }
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(
+        "Login gagal. Periksa email, password, atau koneksi server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <Box className="login-container">
@@ -63,15 +101,16 @@ export default function Login() {
 
         <Box component="form" onSubmit={handleLogin}>
           <Typography className="field-label">
-            Username
+            Email
           </Typography>
 
           <TextField
             fullWidth
-            placeholder="Masukkan username"
-            value={username}
+            placeholder="Masukkan email"
+            type="email"
+            value={email}
             onChange={(e) => {
-              setUsername(e.target.value);
+              setEmail(e.target.value);
               setError("");
             }}
             required
@@ -132,8 +171,9 @@ export default function Login() {
             fullWidth
             variant="contained"
             className="login-button"
+            disabled={loading}
           >
-            Login
+            {loading ? "Memproses..." : "Login"}
           </Button>
         </Box>
       </Card>
