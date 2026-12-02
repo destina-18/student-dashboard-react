@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+
 import {
   Alert,
   Box,
@@ -16,9 +17,14 @@ import {
 import SchoolIcon from "@mui/icons-material/School";
 import PersonIcon from "@mui/icons-material/Person";
 import EmailIcon from "@mui/icons-material/Email";
+import BadgeIcon from "@mui/icons-material/Badge";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import SaveIcon from "@mui/icons-material/Save";
-import { getSettings, updateSettings } from "../services/studentServices";
+
+import {
+  getSettings,
+  updateSettings,
+} from "../services/studentServices";
 
 const PRIMARY = "#b71c1c";
 const PRIMARY_DARK = "#921616";
@@ -26,6 +32,7 @@ const PRIMARY_DARK = "#921616";
 interface Settings {
   school_name: string;
   admin_name: string;
+  nip: string;
   email: string;
   academic_year: string;
   semester: string;
@@ -34,6 +41,7 @@ interface Settings {
 const initialSettings: Settings = {
   school_name: "",
   admin_name: "",
+  nip: "",
   email: "",
   academic_year: "",
   semester: "ganjil",
@@ -60,6 +68,72 @@ const primaryButtonSx = {
   },
 };
 
+function SectionTitle({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <Box sx={{ mb: 3 }}>
+      <Typography sx={{ fontWeight: 700, fontSize: 17 }}>
+        {title}
+      </Typography>
+
+      <Typography variant="body2" color="text.secondary">
+        {subtitle}
+      </Typography>
+    </Box>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
+      <Box
+        sx={{
+          width: 36,
+          height: 36,
+          borderRadius: 2,
+          backgroundColor: "#fff5f5",
+          color: PRIMARY,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+        }}
+      >
+        {icon}
+      </Box>
+
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="caption" color="text.secondary">
+          {label}
+        </Typography>
+
+        <Typography
+          sx={{
+            fontWeight: 600,
+            fontSize: 14,
+            wordBreak: "break-word",
+          }}
+        >
+          {value || "-"}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
 export default function ProfileContent() {
   const [profile, setProfile] = useState<Settings>(initialSettings);
 
@@ -78,14 +152,15 @@ export default function ProfileContent() {
       setLoading(true);
 
       const response = await getSettings();
+      const data = response.data;
 
-      // Backend mengembalikan data dalam response.data
       setProfile({
-        school_name: response.data.school_name,
-        admin_name: response.data.admin_name,
-        email: response.data.email,
-        academic_year: response.data.academic_year,
-        semester: response.data.semester,
+        school_name: data.school_name || "",
+        admin_name: data.admin_name || "",
+        nip: data.nip || "",
+        email: data.email || "",
+        academic_year: data.academic_year || "",
+        semester: data.semester || "ganjil",
       });
     } catch (error: any) {
       console.error("Gagal mengambil settings:", error);
@@ -106,7 +181,7 @@ export default function ProfileContent() {
     fetchSettings();
   }, []);
 
-  // Mengubah input form
+  // Mengubah nilai input
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -119,7 +194,9 @@ export default function ProfileContent() {
   };
 
   // Menyimpan perubahan ke backend
-  const handleSubmitProfile = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmitProfile = async (
+    e: FormEvent<HTMLFormElement>
+  ) => {
     e.preventDefault();
 
     try {
@@ -127,10 +204,13 @@ export default function ProfileContent() {
 
       const response = await updateSettings(profile);
 
-      setProfile((prev) => ({
-        ...prev,
-        ...response.data,
-      }));
+      if (response.data) {
+        setProfile((prev) => ({
+          ...prev,
+          ...response.data,
+          nip: response.data.nip ?? "",
+        }));
+      }
 
       setSnackbar({
         open: true,
@@ -166,6 +246,7 @@ export default function ProfileContent() {
         }}
       >
         <CircularProgress sx={{ color: PRIMARY }} />
+
         <Typography color="text.secondary">
           Memuat data pengaturan...
         </Typography>
@@ -194,6 +275,7 @@ export default function ProfileContent() {
           border: "1px solid #f1e3e3",
           boxShadow: "0 4px 20px rgba(183, 28, 28, 0.05)",
           overflow: "hidden",
+          isolation: "isolate",
           mb: 3,
         }}
       >
@@ -202,65 +284,133 @@ export default function ProfileContent() {
           sx={{
             height: { xs: 100, sm: 130 },
             background: `linear-gradient(120deg, ${PRIMARY} 0%, #e53935 60%, #ff7961 100%)`,
+            position: "relative",
+            zIndex: 0,
+            overflow: "hidden",
+
+            "&::after": {
+              content: '""',
+              position: "absolute",
+              right: -40,
+              top: -40,
+              width: 180,
+              height: 180,
+              borderRadius: "50%",
+              backgroundColor: "rgba(255,255,255,0.12)",
+            },
           }}
         />
 
-        <Box sx={{ px: { xs: 2.5, sm: 4 }, pb: 3 }}>
+        {/* Area Logo dan Informasi Sekolah */}
+        <Box
+          sx={{
+            px: { xs: 2.5, sm: 4 },
+            pb: 3,
+            position: "relative",
+            zIndex: 2,
+            backgroundColor: "#ffffff",
+          }}
+        >
           <Box
             sx={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "flex-start",
               gap: 2.5,
               mt: { xs: -5, sm: -6 },
               flexWrap: "wrap",
+              position: "relative",
+              zIndex: 2,
             }}
           >
+            {/* Logo Sekolah */}
             <Box
               sx={{
                 width: { xs: 90, sm: 110 },
                 height: { xs: 90, sm: 110 },
                 borderRadius: "50%",
                 backgroundColor: PRIMARY_DARK,
-                border: "5px solid white",
+                border: "5px solid #ffffff",
+                boxShadow: "0 4px 14px rgba(0,0,0,0.15)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 color: "white",
+                flexShrink: 0,
+
+                // Logo selalu berada di depan banner
+                position: "relative",
+                zIndex: 3,
               }}
             >
               <SchoolIcon sx={{ fontSize: 55 }} />
             </Box>
 
-            <Box sx={{ pt: { xs: 0, sm: 6 } }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 21 }}>
+            {/* Informasi Profil */}
+            <Box
+              sx={{
+                pt: { xs: 0, sm: 7 },
+                position: "relative",
+                zIndex: 3,
+                minWidth: 0,
+              }}
+            >
+              <Typography
+                sx={{
+                  fontWeight: 700,
+                  fontSize: 21,
+                  wordBreak: "break-word",
+                }}
+              >
                 {profile.school_name}
               </Typography>
 
-              <Typography color="text.secondary" variant="body2">
-                {profile.email}
+              <Typography variant="body2" color="text.secondary">
+                {profile.admin_name} • {profile.email}
               </Typography>
             </Box>
           </Box>
 
+          {/* Statistik Profil */}
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: "repeat(3, 1fr)",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
               gap: 2,
               mt: 3,
               p: 2,
               borderRadius: 3,
               backgroundColor: "#fff8f8",
+              position: "relative",
+              zIndex: 2,
             }}
           >
             {[
-              { label: "Tahun Ajaran", value: profile.academic_year },
-              { label: "Semester", value: profile.semester },
-              { label: "Administrator", value: profile.admin_name },
+              {
+                label: "Tahun Ajaran",
+                value: profile.academic_year,
+              },
+              {
+                label: "Semester",
+                value: profile.semester,
+              },
+              {
+                label: "NIP",
+                value: profile.nip,
+              },
             ].map((item) => (
-              <Box key={item.label} sx={{ textAlign: "center" }}>
+              <Box
+                key={item.label}
+                sx={{
+                  textAlign: "center",
+                  minWidth: 0,
+                }}
+              >
                 <Typography
-                  sx={{ fontWeight: 700, fontSize: { xs: 12, sm: 16 } }}
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: { xs: 12, sm: 16 },
+                    wordBreak: "break-word",
+                  }}
                   color="primary"
                 >
                   {item.value || "-"}
@@ -275,167 +425,230 @@ export default function ProfileContent() {
         </Box>
       </Paper>
 
-      {/* Informasi Pengaturan */}
+      {/* Informasi Profil dan Form */}
       <Grid container spacing={3}>
+        {/* Informasi Sekolah */}
         <Grid size={{ xs: 12, md: 4 }}>
           <Paper elevation={0} sx={cardSx}>
-            <Typography sx={{ fontWeight: 700, fontSize: 17, mb: 3 }}>
-              Informasi Sekolah
+            <SectionTitle
+              title="Tentang Sekolah"
+              subtitle="Ringkasan informasi pengaturan"
+            />
+
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ lineHeight: 1.7, mb: 3 }}
+            >
+              Informasi sekolah dan administrator yang terdaftar
+              dalam sistem Student Dashboard.
             </Typography>
 
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <Box sx={{ display: "flex", gap: 1.5 }}>
-                <SchoolIcon sx={{ color: PRIMARY }} />
-                <Box>
-                  <Typography variant="caption" color="text.secondary">
-                    Nama Sekolah
-                  </Typography>
-                  <Typography sx={{fontWeight: 600}}>
-                    {profile.school_name || "-"}
-                  </Typography>
-                </Box>
-              </Box>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 2.2,
+              }}
+            >
+              <InfoRow
+                icon={<SchoolIcon fontSize="small" />}
+                label="Nama Sekolah"
+                value={profile.school_name}
+              />
 
-              <Box sx={{ display: "flex", gap: 1.5 }}>
-                <PersonIcon sx={{ color: PRIMARY }} />
-                <Box>
-                  <Typography variant="caption" color="text.secondary">
-                    Administrator
-                  </Typography>
-                  <Typography sx={{ fontWeight: 600 }}>
-                    {profile.admin_name || "-"}
-                  </Typography>
-                </Box>
-              </Box>
+              <InfoRow
+                icon={<PersonIcon fontSize="small" />}
+                label="Administrator"
+                value={profile.admin_name}
+              />
 
-              <Box sx={{ display: "flex", gap: 1.5 }}>
-                <EmailIcon sx={{ color: PRIMARY }} />
-                <Box>
-                  <Typography variant="caption" color="text.secondary">
-                    Email
-                  </Typography>
-                  <Typography sx={{ fontWeight: 600, wordBreak: "break-word" }}>
-                    {profile.email || "-"}
-                  </Typography>
-                </Box>
-              </Box>
+              <InfoRow
+                icon={<BadgeIcon fontSize="small" />}
+                label="NIP"
+                value={profile.nip}
+              />
 
-              <Box sx={{ display: "flex", gap: 1.5 }}>
-                <CalendarMonthIcon sx={{ color: PRIMARY }} />
-                <Box>
-                  <Typography variant="caption" color="text.secondary">
-                    Tahun Ajaran
-                  </Typography>
-                  <Typography sx={{fontWeight: 600}}>
-                    {profile.academic_year || "-"}
-                  </Typography>
-                </Box>
-              </Box>
+              <InfoRow
+                icon={<EmailIcon fontSize="small" />}
+                label="Email"
+                value={profile.email}
+              />
+
+              <InfoRow
+                icon={<CalendarMonthIcon fontSize="small" />}
+                label="Tahun Ajaran"
+                value={profile.academic_year}
+              />
+
+              <InfoRow
+                icon={<SchoolIcon fontSize="small" />}
+                label="Semester"
+                value={profile.semester}
+              />
             </Box>
           </Paper>
         </Grid>
 
+        {/* Form Pengaturan */}
         <Grid size={{ xs: 12, md: 8 }}>
-          <Paper elevation={0} sx={cardSx}>
-            <Box sx={{ mb: 3 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 17 }}>
-                Informasi Pengaturan
-              </Typography>
-
-              <Typography variant="body2" color="text.secondary">
-                Perbarui informasi sekolah dan tahun akademik.
-              </Typography>
-            </Box>
-
-            <Box component="form" onSubmit={handleSubmitProfile}>
-              <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    label="Nama Sekolah"
-                    name="school_name"
-                    value={profile.school_name}
-                    onChange={handleChange}
-                    required
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    fullWidth
-                    label="Nama Administrator"
-                    name="admin_name"
-                    value={profile.admin_name}
-                    onChange={handleChange}
-                    required
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    fullWidth
-                    label="Email"
-                    name="email"
-                    type="email"
-                    value={profile.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    fullWidth
-                    label="Tahun Ajaran"
-                    name="academic_year"
-                    value={profile.academic_year}
-                    onChange={handleChange}
-                    placeholder="2026/2027"
-                    required
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    select
-                    fullWidth
-                    label="Semester"
-                    name="semester"
-                    value={profile.semester}
-                    onChange={handleChange}
-                    required
-                  >
-                    <MenuItem value="ganjil">Ganjil</MenuItem>
-                    <MenuItem value="genap">Genap</MenuItem>
-                  </TextField>
-                </Grid>
-              </Grid>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 3,
+            }}
+          >
+            {/* Informasi Sekolah */}
+            <Paper elevation={0} sx={cardSx}>
+              <SectionTitle
+                title="Informasi Sekolah"
+                subtitle="Perbarui data sekolah dan administrator"
+              />
 
               <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  mt: 3,
-                }}
+                component="form"
+                onSubmit={handleSubmitProfile}
               >
-                <Button
-                  type="submit"
-                  variant="contained"
-                  startIcon={
-                    saving ? (
-                      <CircularProgress size={18} color="inherit" />
-                    ) : (
-                      <SaveIcon />
-                    )
-                  }
-                  disabled={saving}
-                  sx={primaryButtonSx}
+                <Grid container spacing={2.5}>
+                  <Grid size={{ xs: 12 }}>
+                    <TextField
+                      fullWidth
+                      label="Nama Sekolah"
+                      name="school_name"
+                      value={profile.school_name}
+                      onChange={handleChange}
+                      required
+                    />
+                  </Grid>
+
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <TextField
+                      fullWidth
+                      label="Nama Administrator"
+                      name="admin_name"
+                      value={profile.admin_name}
+                      onChange={handleChange}
+                      required
+                    />
+                  </Grid>
+
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <TextField
+                      fullWidth
+                      label="NIP"
+                      name="nip"
+                      value={profile.nip}
+                      onChange={handleChange}
+                      placeholder="Masukkan NIP"
+                    />
+                  </Grid>
+
+                  <Grid size={{ xs: 12 }}>
+                    <TextField
+                      fullWidth
+                      label="Email"
+                      name="email"
+                      type="email"
+                      value={profile.email}
+                      onChange={handleChange}
+                      required
+                    />
+                  </Grid>
+                </Grid>
+
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    mt: 3,
+                  }}
                 >
-                  {saving ? "Menyimpan..." : "Simpan Perubahan"}
-                </Button>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    startIcon={
+                      saving ? (
+                        <CircularProgress size={18} color="inherit" />
+                      ) : (
+                        <SaveIcon />
+                      )
+                    }
+                    disabled={saving}
+                    sx={primaryButtonSx}
+                  >
+                    {saving ? "Menyimpan..." : "Simpan Perubahan"}
+                  </Button>
+                </Box>
               </Box>
-            </Box>
-          </Paper>
+            </Paper>
+
+            {/* Informasi Akademik */}
+            <Paper elevation={0} sx={cardSx}>
+              <SectionTitle
+                title="Informasi Akademik"
+                subtitle="Atur tahun ajaran dan semester aktif"
+              />
+
+              <Box
+                component="form"
+                onSubmit={handleSubmitProfile}
+              >
+                <Grid container spacing={2.5}>
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <TextField
+                      fullWidth
+                      label="Tahun Ajaran"
+                      name="academic_year"
+                      value={profile.academic_year}
+                      onChange={handleChange}
+                      placeholder="2026/2027"
+                      required
+                    />
+                  </Grid>
+
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <TextField
+                      select
+                      fullWidth
+                      label="Semester"
+                      name="semester"
+                      value={profile.semester}
+                      onChange={handleChange}
+                      required
+                    >
+                      <MenuItem value="ganjil">Ganjil</MenuItem>
+                      <MenuItem value="genap">Genap</MenuItem>
+                    </TextField>
+                  </Grid>
+                </Grid>
+
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    mt: 3,
+                  }}
+                >
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    startIcon={
+                      saving ? (
+                        <CircularProgress size={18} color="inherit" />
+                      ) : (
+                        <SaveIcon />
+                      )
+                    }
+                    disabled={saving}
+                    sx={primaryButtonSx}
+                  >
+                    {saving ? "Menyimpan..." : "Simpan Akademik"}
+                  </Button>
+                </Box>
+              </Box>
+            </Paper>
+          </Box>
         </Grid>
       </Grid>
 
@@ -444,15 +657,24 @@ export default function ProfileContent() {
         open={snackbar.open}
         autoHideDuration={3000}
         onClose={() =>
-          setSnackbar((prev) => ({ ...prev, open: false }))
+          setSnackbar((prev) => ({
+            ...prev,
+            open: false,
+          }))
         }
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
       >
         <Alert
           severity={snackbar.severity}
           variant="filled"
           onClose={() =>
-            setSnackbar((prev) => ({ ...prev, open: false }))
+            setSnackbar((prev) => ({
+              ...prev,
+              open: false,
+            }))
           }
         >
           {snackbar.message}
