@@ -290,7 +290,7 @@ export default function ProfileContent() {
                   <Typography variant="caption" color="text.secondary">
                     Nama Sekolah
                   </Typography>
-                  <Typography fontWeight={600}>
+                  <Typography sx={{fontWeight: 600}}>
                     {profile.school_name || "-"}
                   </Typography>
                 </Box>
