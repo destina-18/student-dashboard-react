@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
+
 import {
   Box,
   Typography,
@@ -7,14 +9,99 @@ import {
   MenuItem,
   Button,
   Paper,
+  Alert,
+  CircularProgress,
 } from "@mui/material";
 
 import SearchIcon from "@mui/icons-material/Search";
+
 import StudentTable from "../components/StudentTable";
-import { students as initialStudents } from "../data/student";
 import type { Student } from "../data/student";
 
+import {
+  getStudents,
+  createStudent,
+  updateStudent,
+  deleteStudent,
+} from "../services/studentServices";
+
 type StatusFilter = "Semua" | "Aktif" | "Cuti" | "Nonaktif";
+
+interface ApiStudent {
+  id: number;
+  nis: string;
+  name: string;
+  class: string;
+  gender: string;
+  status: string;
+}
+
+// Konversi data backend ke frontend
+const mapStudent = (student: ApiStudent): Student => {
+  const gender =
+    student.gender.toLowerCase() === "male"
+      ? "Laki-laki"
+      : student.gender.toLowerCase() === "female"
+        ? "Perempuan"
+        : (student.gender as Student["gender"]);
+
+  const status =
+    student.status.toLowerCase() === "active"
+      ? "Aktif"
+      : student.status.toLowerCase() === "inactive"
+        ? "Nonaktif"
+        : student.status.toLowerCase() === "cuti"
+          ? "Cuti"
+          : (student.status as Student["status"]);
+
+  return {
+    id: student.id,
+    name: student.name.trim(),
+    nis: student.nis,
+    class: student.class.trim(),
+    gender,
+    status,
+  };
+};
+
+// Konversi data frontend ke backend
+const mapStudentToApi = (student: Omit<Student, "id">) => {
+  return {
+    nis: student.nis.trim(),
+    name: student.name.trim(),
+    class: student.class.trim(),
+
+    gender:
+      student.gender === "Laki-laki"
+        ? "male"
+        : "female",
+
+    status:
+      student.status === "Aktif"
+        ? "active"
+        : student.status === "Nonaktif"
+          ? "inactive"
+          : "cuti",
+  };
+};
+
+// Mengambil pesan error
+const getErrorMessage = (error: unknown) => {
+  const apiError = error as {
+    response?: {
+      data?: {
+        message?: string;
+      };
+    };
+  };
+
+  return (
+    apiError.response?.data?.message ||
+    (error instanceof Error
+      ? error.message
+      : "Terjadi kesalahan saat menghubungkan ke server.")
+  );
+};
 
 const statusFilters: StatusFilter[] = [
   "Semua",
@@ -24,14 +111,57 @@ const statusFilters: StatusFilter[] = [
 ];
 
 export default function DataSiswaContent() {
-  const [studentList, setStudentList] = useState<Student[]>(initialStudents);
+  const [studentList, setStudentList] = useState<Student[]>([]);
+
   const [search, setSearch] = useState("");
   const [selectedClass, setSelectedClass] = useState("Semua kelas");
+
   const [selectedStatus, setSelectedStatus] =
     useState<StatusFilter>("Semua");
 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  // Mengambil data siswa dari backend
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getStudents();
+
+      if (response.success && Array.isArray(response.data)) {
+        const mappedStudents = response.data.map(
+          (student: ApiStudent) => mapStudent(student)
+        );
+
+        setStudentList(mappedStudents);
+      } else {
+        throw new Error(
+          response.message || "Gagal mengambil data siswa."
+        );
+      }
+    } catch (err) {
+      console.error("Get students error:", err);
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Ambil data ketika halaman dibuka
+  useEffect(() => {
+    fetchStudents();
+  }, []);
+
+  // Pilihan kelas dari backend
   const classOptions = useMemo(() => {
-    return [...new Set(studentList.map((student) => student.class))].sort();
+    return [
+      ...new Set(
+        studentList.map((student) => student.class)
+      ),
+    ].sort();
   }, [studentList]);
 
   // Filter pencarian, kelas, dan status
@@ -52,112 +182,183 @@ export default function DataSiswaContent() {
         selectedStatus === "Semua" ||
         student.status === selectedStatus;
 
-      return matchesSearch && matchesClass && matchesStatus;
+      return (
+        matchesSearch &&
+        matchesClass &&
+        matchesStatus
+      );
     });
-  }, [studentList, search, selectedClass, selectedStatus]);
+  }, [
+    studentList,
+    search,
+    selectedClass,
+    selectedStatus,
+  ]);
 
-  // validasi NISN
-  const handleAddStudent = (newStudent: Omit<Student, "id">) => {
-    const nisn = newStudent.nis.trim();
+  // Validasi NISN siswa
+  const validateStudent = (
+    student: Omit<Student, "id">,
+    excludeId?: number
+  ): string => {
+    const nisn = student.nis.trim();
 
-    // wajib diisi
+    // NISN wajib diisi
     if (!nisn) {
-      alert("NISN wajib diisi!");
-      return;
+      return "NISN wajib diisi.";
     }
 
-    // hanya boleh angka
-    if (!/^\d+$/.test(nisn)) {
-      alert("NISN hanya boleh berisi angka!");
-      return;
+    // NISN hanya boleh angka
+    if (!/^[0-9]+$/.test(nisn)) {
+      return "NISN hanya boleh berisi angka.";
     }
 
     // Cek NISN duplikat
-    const isNisnExist = studentList.some(
-      (student) => student.nis.trim() === nisn
+    const duplicate = studentList.some(
+      (item) =>
+        item.nis.trim() === nisn &&
+        item.id !== excludeId
     );
 
-    if (isNisnExist) {
-      alert("NISN sudah terdaftar! Gunakan NISN lain.");
-      return;
+    if (duplicate) {
+      return "NISN sudah digunakan oleh siswa lain.";
     }
 
-    // Simpan siswa baru
-    setStudentList((prev) => {
-      const nextId =
-        prev.length > 0
-          ? Math.max(...prev.map((student) => student.id)) + 1
-          : 1;
+    return "";
+  };
 
-      return [
-        { ...newStudent, nis: nisn, id: nextId },
-        ...prev,
-      ];
-    });
+  // Reset filter setelah menambah siswa
+  const resetFilters = () => {
+    setSearch("");
+    setSelectedClass("Semua kelas");
+    setSelectedStatus("Semua");
+  };
+
+  // Tambah siswa
+  const handleAddStudent = async (
+    newStudent: Omit<Student, "id">
+  ) => {
+    const validationError = validateStudent(newStudent);
+
+    if (validationError) {
+      throw new Error(validationError);
+    }
+
+    try {
+      setError("");
+      setSuccess("");
+
+      const payload = mapStudentToApi(newStudent);
+
+      await createStudent(payload);
+
+      await fetchStudents();
+
+      setSuccess("Data siswa berhasil ditambahkan.");
+
+      resetFilters();
+    } catch (err) {
+      console.error("Create student error:", err);
+      throw new Error(getErrorMessage(err));
+    }
   };
 
   // Edit siswa
-  const handleUpdateStudent = (updatedStudent: Student) => {
-    const nisn = updatedStudent.nis.trim();
-
-    if (!nisn) {
-      alert("NISN wajib diisi!");
-      return;
-    }
-
-    if (!/^\d+$/.test(nisn)) {
-      alert("NISN hanya boleh berisi angka!");
-      return;
-    }
-
-    // Cek duplikat, kecuali data siswa yang sedang diedit
-    const isNisnExist = studentList.some(
-      (student) =>
-        student.nis.trim() === nisn &&
-        student.id !== updatedStudent.id
+  const handleUpdateStudent = async (
+    updatedStudent: Student
+  ) => {
+    const validationError = validateStudent(
+      updatedStudent,
+      updatedStudent.id
     );
 
-    if (isNisnExist) {
-      alert("NISN sudah digunakan oleh siswa lain!");
-      return;
+    if (validationError) {
+      throw new Error(validationError);
     }
 
-    setStudentList((prev) =>
-      prev.map((student) =>
-        student.id === updatedStudent.id
-          ? { ...updatedStudent, nis: nisn }
-          : student
-      )
-    );
+    try {
+      setError("");
+      setSuccess("");
+
+      const payload = mapStudentToApi(updatedStudent);
+
+      await updateStudent(updatedStudent.id, payload);
+
+      await fetchStudents();
+
+      setSuccess("Data siswa berhasil diperbarui.");
+    } catch (err) {
+      console.error("Update student error:", err);
+      throw new Error(getErrorMessage(err));
+    }
   };
 
   // Hapus siswa
-  const handleDeleteStudent = (id: number) => {
-    setStudentList((prev) =>
-      prev.filter((student) => student.id !== id)
-    );
+  const handleDeleteStudent = async (id: number) => {
+    try {
+      setError("");
+      setSuccess("");
+
+      await deleteStudent(id);
+
+      await fetchStudents();
+
+      setSuccess("Data siswa berhasil dihapus.");
+    } catch (err) {
+      console.error("Delete student error:", err);
+      alert(getErrorMessage(err));
+    }
   };
 
   return (
     <Box className="data-siswa-content">
+
       {/* Judul halaman */}
       <Box sx={{ mb: 2.5 }}>
         <Typography
           variant="h5"
-          sx={{ fontWeight: 700, color: "#252525" }}
+          sx={{
+            fontWeight: 700,
+            color: "#252525",
+          }}
         >
           Data Siswa
         </Typography>
 
         <Typography
           variant="body2"
-          sx={{ mt: 0.5, color: "#888", fontSize: 12 }}
+          sx={{
+            mt: 0.5,
+            color: "#888",
+            fontSize: 12,
+          }}
         >
           Kelola dan lihat seluruh informasi siswa.
         </Typography>
       </Box>
 
-      {/* Area pencarian dan filter */}
+      {/* Notifikasi berhasil */}
+      {success && (
+        <Alert
+          severity="success"
+          onClose={() => setSuccess("")}
+          sx={{ mb: 2 }}
+        >
+          {success}
+        </Alert>
+      )}
+
+      {/* Notifikasi error */}
+      {error && (
+        <Alert
+          severity="error"
+          onClose={() => setError("")}
+          sx={{ mb: 2 }}
+        >
+          {error}
+        </Alert>
+      )}
+
+      {/* Pencarian dan filter */}
       <Paper
         elevation={0}
         sx={{
@@ -189,13 +390,16 @@ export default function DataSiswaContent() {
             input: {
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ fontSize: 17, color: "#999" }} />
+                  <SearchIcon
+                    sx={{ fontSize: 17, color: "#999" }}
+                  />
                 </InputAdornment>
               ),
             },
           }}
         />
 
+        {/* Filter kelas */}
         <TextField
           select
           size="small"
@@ -209,7 +413,9 @@ export default function DataSiswaContent() {
             },
           }}
         >
-          <MenuItem value="Semua kelas">Semua kelas</MenuItem>
+          <MenuItem value="Semua kelas">
+            Semua kelas
+          </MenuItem>
 
           {classOptions.map((className) => (
             <MenuItem key={className} value={className}>
@@ -218,6 +424,7 @@ export default function DataSiswaContent() {
           ))}
         </TextField>
 
+        {/* Filter status */}
         <Box
           sx={{
             display: "flex",
@@ -260,15 +467,39 @@ export default function DataSiswaContent() {
         </Box>
       </Paper>
 
-      {/* Tabel dan fitur CRUD */}
-      <StudentTable
-        students={filteredStudents}
-        onAddStudent={handleAddStudent}
-        onUpdateStudent={handleUpdateStudent}
-        onDeleteStudent={handleDeleteStudent}
-      />
+      {/* Loading */}
+      {loading && studentList.length === 0 && (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: 1,
+            py: 4,
+          }}
+        >
+          <CircularProgress size={22} />
 
-      {/* Jumlah data yang ditampilkan */}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+          >
+            Memuat data siswa...
+          </Typography>
+        </Box>
+      )}
+
+      {/* Tabel dan fitur CRUD */}
+      {(!loading || studentList.length > 0) && (
+        <StudentTable
+          students={filteredStudents}
+          onAddStudent={handleAddStudent}
+          onUpdateStudent={handleUpdateStudent}
+          onDeleteStudent={handleDeleteStudent}
+        />
+      )}
+
+      {/* Jumlah data */}
       <Typography
         variant="caption"
         sx={{
@@ -278,7 +509,8 @@ export default function DataSiswaContent() {
           fontSize: 10,
         }}
       >
-        Menampilkan {filteredStudents.length} dari {studentList.length} siswa
+        Menampilkan {filteredStudents.length} dari{" "}
+        {studentList.length} siswa
       </Typography>
     </Box>
   );

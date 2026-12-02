@@ -1,5 +1,7 @@
+
 import { useEffect, useState } from "react";
 import type { ChangeEvent, MouseEvent } from "react";
+
 import {
   Box,
   Card,
@@ -23,16 +25,18 @@ import {
   MenuItem,
   Tooltip,
 } from "@mui/material";
+
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CloseIcon from "@mui/icons-material/Close";
+
 import type { Student } from "../data/student";
 
 type StudentTableProps = {
   students: Student[];
-  onAddStudent: (student: Omit<Student, "id">) => void;
-  onUpdateStudent: (student: Student) => void;
+  onAddStudent: (student: Omit<Student, "id">) => void | Promise<void>;
+  onUpdateStudent: (student: Student) => void | Promise<void>;
   onDeleteStudent: (id: number) => void;
 };
 
@@ -57,8 +61,16 @@ export default function StudentTable({
 
   const [openDialog, setOpenDialog] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+
   const [form, setForm] = useState<StudentForm>(emptyForm);
-  const [error, setError] = useState("");
+
+  // Error khusus NISN
+  const [nisnError, setNisnError] = useState("");
+
+  // Error umum
+  const [formError, setFormError] = useState("");
+
+  const [saving, setSaving] = useState(false);
 
   // Menghindari halaman kosong setelah data dihapus atau difilter
   useEffect(() => {
@@ -95,7 +107,8 @@ export default function StudentTable({
   const handleOpenAdd = () => {
     setEditingStudent(null);
     setForm(emptyForm);
-    setError("");
+    setNisnError("");
+    setFormError("");
     setOpenDialog(true);
   };
 
@@ -111,19 +124,48 @@ export default function StudentTable({
       status: student.status,
     });
 
-    setError("");
+    setNisnError("");
+    setFormError("");
     setOpenDialog(true);
   };
 
   // Menutup modal
   const handleClose = () => {
+    if (saving) return;
+
     setOpenDialog(false);
     setEditingStudent(null);
     setForm(emptyForm);
-    setError("");
+    setNisnError("");
+    setFormError("");
   };
 
-  // ubah nilai form
+  // Validasi NISN
+  const validateNisn = (nisn: string): string => {
+    const value = nisn.trim();
+
+    if (!value) {
+      return "NISN wajib diisi.";
+    }
+
+    if (!/^[0-9]+$/.test(value)) {
+      return "NISN hanya boleh berisi angka.";
+    }
+
+    const duplicate = students.some(
+      (student) =>
+        student.nis.trim() === value &&
+        student.id !== editingStudent?.id
+    );
+
+    if (duplicate) {
+      return "NISN sudah digunakan oleh siswa lain.";
+    }
+
+    return "";
+  };
+
+  // Ubah nilai form
   const handleFormChange = <K extends keyof StudentForm>(
     field: K,
     value: StudentForm[K]
@@ -133,29 +175,42 @@ export default function StudentTable({
       [field]: value,
     }));
 
-    setError("");
+    setFormError("");
+
+    if (field === "nis") {
+      setNisnError(validateNisn(String(value)));
+    }
   };
 
-  // create update
-  const handleSubmit = () => {
-    if (
-      !form.name.trim() ||
-      !form.nis.trim() ||
-      !form.class.trim()
-    ) {
-      setError("Semua kolom wajib diisi.");
+  // Khusus input NISN
+  const handleNisnChange = (value: string) => {
+    // Hanya mengambil angka 0-9
+    const numericValue = value.replace(/[^0-9]/g, "");
+
+    setForm((prev) => ({
+      ...prev,
+      nis: numericValue,
+    }));
+
+    setFormError("");
+    setNisnError(validateNisn(numericValue));
+  };
+
+  // Simpan data tambah dan edit
+  const handleSubmit = async () => {
+    setFormError("");
+
+    // Validasi nama dan kelas
+    if (!form.name.trim() || !form.class.trim()) {
+      setFormError("Semua kolom wajib diisi.");
       return;
     }
 
-    // Validasi NIS 
-    const duplicateNis = students.some(
-      (student) =>
-        student.nis === form.nis.trim() &&
-        student.id !== editingStudent?.id
-    );
+    // Validasi NISN
+    const validationError = validateNisn(form.nis);
 
-    if (duplicateNis) {
-      setError("NIS sudah digunakan oleh siswa lain.");
+    if (validationError) {
+      setNisnError(validationError);
       return;
     }
 
@@ -167,20 +222,46 @@ export default function StudentTable({
       status: form.status,
     };
 
-    if (editingStudent) {
-      onUpdateStudent({
-        ...studentData,
-        id: editingStudent.id,
-      });
-    } else {
-      onAddStudent(studentData);
-      setPage(0);
-    }
+    try {
+      setSaving(true);
 
-    handleClose();
+      if (editingStudent) {
+        await onUpdateStudent({
+          ...studentData,
+          id: editingStudent.id,
+        });
+      } else {
+        await onAddStudent(studentData);
+        setPage(0);
+      }
+
+      setOpenDialog(false);
+      setEditingStudent(null);
+      setForm(emptyForm);
+      setNisnError("");
+      setFormError("");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat menyimpan data.";
+
+      // Jika error berkaitan dengan NISN,
+      // tampilkan tepat di bawah input NISN
+      if (
+        message.toLowerCase().includes("nisn") ||
+        message.toLowerCase().includes("nis")
+      ) {
+        setNisnError(message);
+      } else {
+        setFormError(message);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // DELETE
+  // Hapus siswa
   const handleDelete = (student: Student) => {
     const confirmed = window.confirm(
       `Apakah kamu yakin ingin menghapus data ${student.name}?`
@@ -221,7 +302,7 @@ export default function StudentTable({
             <TableHead>
               <TableRow>
                 <TableCell>Nama Siswa</TableCell>
-                <TableCell>NIS</TableCell>
+                <TableCell>NISN</TableCell>
                 <TableCell>Kelas</TableCell>
                 <TableCell>Jenis Kelamin</TableCell>
                 <TableCell>Status</TableCell>
@@ -338,7 +419,11 @@ export default function StudentTable({
         >
           {editingStudent ? "Edit Data Siswa" : "Tambah Siswa Baru"}
 
-          <IconButton onClick={handleClose} size="small">
+          <IconButton
+            onClick={handleClose}
+            size="small"
+            disabled={saving}
+          >
             <CloseIcon />
           </IconButton>
         </DialogTitle>
@@ -352,6 +437,7 @@ export default function StudentTable({
               pt: 1,
             }}
           >
+            {/* Nama */}
             <TextField
               label="Nama Lengkap"
               placeholder="Masukkan nama siswa"
@@ -362,16 +448,30 @@ export default function StudentTable({
               }
             />
 
+            {/* NISN */}
             <TextField
-              label="NIS"
-              placeholder="Masukkan nomor induk siswa"
+              label="NISN"
+              placeholder="Masukkan NISN"
               fullWidth
               value={form.nis}
-              onChange={(e) =>
-                handleFormChange("nis", e.target.value)
-              }
+              error={Boolean(nisnError)}
+              helperText={nisnError}
+              onChange={(e) => handleNisnChange(e.target.value)}
+              slotProps={{
+                htmlInput: {
+                  inputMode: "numeric",
+                },
+                formHelperText: {
+                  sx: {
+                    fontSize: 13,
+                    ml: 0,
+                    mt: 1,
+                  },
+                },
+              }}
             />
 
+            {/* Kelas */}
             <TextField
               label="Kelas"
               placeholder="Contoh: XII-A"
@@ -382,6 +482,7 @@ export default function StudentTable({
               }
             />
 
+            {/* Jenis Kelamin */}
             <TextField
               select
               label="Jenis Kelamin"
@@ -398,6 +499,7 @@ export default function StudentTable({
               <MenuItem value="Perempuan">Perempuan</MenuItem>
             </TextField>
 
+            {/* Status */}
             <TextField
               select
               label="Status Siswa"
@@ -415,9 +517,13 @@ export default function StudentTable({
               <MenuItem value="Nonaktif">Nonaktif</MenuItem>
             </TextField>
 
-            {error && (
-              <Typography color="error" variant="body2">
-                {error}
+            {/* Error umum */}
+            {formError && (
+              <Typography
+                color="error"
+                variant="body2"
+              >
+                {formError}
               </Typography>
             )}
           </Box>
@@ -428,6 +534,7 @@ export default function StudentTable({
             onClick={handleClose}
             color="inherit"
             variant="outlined"
+            disabled={saving}
           >
             Batal
           </Button>
@@ -435,8 +542,19 @@ export default function StudentTable({
           <Button
             onClick={handleSubmit}
             variant="contained"
+            disabled={saving || Boolean(nisnError)}
+            sx={{
+              backgroundColor: "#991b1b",
+              "&:hover": {
+                backgroundColor: "#7f1d1d",
+              },
+            }}
           >
-            {editingStudent ? "Simpan Perubahan" : "Simpan Siswa"}
+            {saving
+              ? "Menyimpan..."
+              : editingStudent
+                ? "Simpan Perubahan"
+                : "Simpan Siswa"}
           </Button>
         </DialogActions>
       </Dialog>

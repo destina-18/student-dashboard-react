@@ -7,4 +7,15 @@ const api = axios.create({
   },
 });
 
+// Mengirim token login secara otomatis
+api.interceptors.request.use((config) => {
+  const token = sessionStorage.getItem("access_token");
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
 export default api;
