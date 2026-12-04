@@ -20,10 +20,12 @@ import EmailIcon from "@mui/icons-material/Email";
 import BadgeIcon from "@mui/icons-material/Badge";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import SaveIcon from "@mui/icons-material/Save";
+import LockResetIcon from "@mui/icons-material/LockReset";
 
 import {
   getSettings,
   updateSettings,
+  changePassword,
 } from "../services/studentServices";
 
 const PRIMARY = "#b71c1c";
@@ -139,6 +141,12 @@ export default function ProfileContent() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [password, setPassword] = useState({
+    oldPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const [snackbar, setSnackbar] = useState({
     open: false,
@@ -229,6 +237,49 @@ export default function ProfileContent() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Mengubah password admin
+  const handleChangePassword = async (
+    e: FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+
+    if (password.newPassword !== password.confirmPassword) {
+      setSnackbar({
+        open: true,
+        message: "Konfirmasi password tidak cocok!",
+        severity: "error",
+      });
+      return;
+    }
+
+    try {
+      setSavingPassword(true);
+
+      const response = await changePassword(password);
+
+      setSnackbar({
+        open: true,
+        message: response.message || "Password berhasil diubah!",
+        severity: "success",
+      });
+
+      setPassword({
+        oldPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    } catch (error: any) {
+      setSnackbar({
+        open: true,
+        message:
+          error.response?.data?.message || "Gagal mengubah password!",
+        severity: "error",
+      });
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -651,6 +702,88 @@ export default function ProfileContent() {
           </Box>
         </Grid>
       </Grid>
+
+      {/* Ganti Password Admin */}
+      <Paper elevation={0} sx={{ ...cardSx, mt: 3 }}>
+        <SectionTitle
+          title="Ganti Password Admin"
+          subtitle="Ubah password akun administrator."
+        />
+
+        <Box component="form" onSubmit={handleChangePassword}>
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12 }}>
+              <TextField
+                fullWidth
+                required
+                type="password"
+                label="Password Lama"
+                value={password.oldPassword}
+                onChange={(e) =>
+                  setPassword({ ...password, oldPassword: e.target.value })
+                }
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 6 }}>
+              <TextField
+                fullWidth
+                required
+                type="password"
+                label="Password Baru"
+                value={password.newPassword}
+                onChange={(e) =>
+                  setPassword({ ...password, newPassword: e.target.value })
+                }
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 6 }}>
+              <TextField
+                fullWidth
+                required
+                type="password"
+                label="Konfirmasi Password Baru"
+                value={password.confirmPassword}
+                onChange={(e) =>
+                  setPassword({
+                    ...password,
+                    confirmPassword: e.target.value,
+                  })
+                }
+                error={
+                  password.confirmPassword !== "" &&
+                  password.newPassword !== password.confirmPassword
+                }
+                helperText={
+                  password.confirmPassword !== "" &&
+                  password.newPassword !== password.confirmPassword
+                    ? "Password tidak cocok"
+                    : ""
+                }
+              />
+            </Grid>
+          </Grid>
+
+          <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 3 }}>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={savingPassword}
+              startIcon={
+                savingPassword ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <LockResetIcon />
+                )
+              }
+              sx={primaryButtonSx}
+            >
+              {savingPassword ? "Memperbarui..." : "Perbarui Password"}
+            </Button>
+          </Box>
+        </Box>
+      </Paper>
 
       {/* Notifikasi */}
       <Snackbar

@@ -1,6 +1,7 @@
 
 import api from "./api";
 
+
 //data siswa
 //mengambil semua data siswa
 export const getStudents = async () => {
@@ -56,5 +57,17 @@ export const getSettings = async () => {
 //memperbarui pengaturan sekolah
 export const updateSettings = async (data: Settings) => {
   const response = await api.patch("/settings", data);
+  return response.data;
+};
+
+// Mengubah password admin
+export interface ChangePasswordData {
+  oldPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export const changePassword = async (data: ChangePasswordData) => {
+  const response = await api.patch("/change-password", data);
   return response.data;
 };
